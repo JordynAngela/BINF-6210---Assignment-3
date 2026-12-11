@@ -225,7 +225,6 @@ print(head(tbl_top_variable_kmers_4, 15))
 #JA# CACA/ACAC highest mean frequent in zimbabwensis
 #JA# TGTG/GTGT highest mean frquency in nativa 
 #JA# ATAT/TATA highest mean frequency in pseudospiralis
-#JA# I think TGTG would be the best candidate for investigating
 
 ## Summary Table 4.2: Top 4-mers Abundant and Variable Across Species ----
 
@@ -280,4 +279,57 @@ ggsave(
   height = 8
 )
 
+## Exploratory Plot 3: Compare top 4-mers and 6-mers by graphing against each other ----
+df_abundance_4mer <- df_kmer_all_4 |>
+  transmute(
+    taxon,
+    kmer_length = "4-mer",
+    mean_freq = rowMeans(
+      as.matrix(df_kmer_all_4[, top_6_kmers_4]),
+      na.rm = TRUE
+    )
+  )
 
+df_abundance_6mer <- df_kmer_all |>
+  transmute(
+    taxon,
+    kmer_length = "6-mer",
+    mean_freq = rowMeans(
+      as.matrix(df_kmer_all[, top_6_kmers]),
+      na.rm = TRUE
+    )
+  )
+
+df_kmer_abundance_compare <- bind_rows(
+  df_abundance_4mer,
+  df_abundance_6mer
+) |>
+  mutate(
+    taxon = factor(taxon, levels = taxon_names),
+    kmer_length = factor(kmer_length, levels = c("4-mer", "6-mer"))
+  )
+
+p_kmer_abundance_compare <- df_kmer_abundance_compare |>
+  ggplot(aes(x = taxon, y = mean_freq, fill = kmer_length)) +
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    outlier.size = 0.3
+  ) +
+  scale_fill_viridis_d() +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    title = "Comparison of 4-mer and 6-mer Abundance by Species",
+    x = "Species (Taxon)",
+    y = "Mean Frequency Across the Top 6 Motifs",
+    fill = "Motif Length"
+  )
+
+p_kmer_abundance_compare
+
+ggsave(
+  "../output/p_kmer_abundance_compare.png",
+  plot = p_kmer_abundance_compare,
+  width = 12,
+  height = 8
+)
