@@ -189,18 +189,95 @@ for (i in 1:length(df_list)) {
   df_kmer_all_4 <- bind_rows(df_kmer_all_4, df_curr_kmer_4)
 }
 ## Summary Table 4.1: Mean 4-mer Profile per Species ----
-four_mer_columns_4 <- setdiff(
-  names(df_kmer_all_4),
-  c("taxon", "repeat_id", "matching_class", "te_type", "perc_div")
-)
-
 tbl_kmer_by_species_4 <- df_kmer_all_4 |>
   group_by(taxon) |>
   summarize(
     n_sequences = n(),
     mean_div = round(mean(perc_div, na.rm = TRUE), 2),
     across(
-      all_of(four_mer_columns_4),
+      where(is.numeric) & !c(n_sequences, mean_div, perc_div),
       \(x) round(mean(x, na.rm = TRUE), 5)
     )
   )
+
+
+## Summary Table 4.2: Top 4-mers Abundant and Variable Across Species ----
+#JA# This table shows the common short motifs across the TE's and which ones vary the most in average frequency. 
+tbl_top_variable_kmers_4 <- tbl_kmer_by_species_4 |>
+  select(-n_sequences, -mean_div) |>
+  pivot_longer(
+    cols = -taxon,
+    names_to = "kmer",
+    values_to = "mean_freq"
+  ) |>
+  group_by(kmer) |>
+  summarize(
+    overall_mean = round(mean(mean_freq), 5),
+    max_species_mean = round(max(mean_freq), 5),
+    top_taxon = taxon[which.max(mean_freq)],
+    sd_across_species = round(sd(mean_freq), 5),
+    discrim_score = round(max_species_mean * sd_across_species, 8)
+  ) |>
+  arrange(desc(discrim_score))
+
+print(head(tbl_top_variable_kmers_4, 15))
+#JA# The most common overall is ATAT/TATA 
+#JA# CACA/ACAC highest mean frequent in zimbabwensis
+#JA# TGTG/GTGT highest mean frquency in nativa 
+#JA# ATAT/TATA highest mean frequency in pseudospiralis
+#JA# I think TGTG would be the best candidate for investigating
+
+## Summary Table 4.2: Top 4-mers Abundant and Variable Across Species ----
+
+tbl_top_variable_kmers_4 <- tbl_kmer_by_species_4 |>
+  select(-n_sequences, -mean_div) |>
+  pivot_longer(
+    cols = -taxon,
+    names_to = "kmer",
+    values_to = "mean_freq"
+  ) |>
+  group_by(kmer) |>
+  summarize(
+    overall_mean = round(mean(mean_freq), 5),
+    max_species_mean = round(max(mean_freq), 5),
+    top_taxon = taxon[which.max(mean_freq)],
+    sd_across_species = round(sd(mean_freq), 5),
+    discrim_score = round(max_species_mean * sd_across_species, 8)
+  ) |>
+  arrange(desc(discrim_score))
+
+print(head(tbl_top_variable_kmers_4, 15))
+
+## Exploratory Plot 2: Top 6 Abundant and Variable 4-mers Across Species ----
+
+top_6_kmers_4 <- tbl_top_variable_kmers_4$kmer[1:6]
+
+p_kmer_explore_4 <- df_kmer_all_4 |>
+  select(taxon, te_type, all_of(top_6_kmers_4)) |>
+  pivot_longer(
+    cols = all_of(top_6_kmers_4),
+    names_to = "kmer",
+    values_to = "freq"
+  ) |>
+  ggplot(aes(x = taxon, y = freq, fill = taxon)) +
+  geom_boxplot(outlier.size = 0.4) +
+  facet_wrap(~kmer, scales = "free_y") +
+  scale_fill_viridis_d() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    title = "Top 6 Abundant and Species-Variable TE 4-mer Motifs",
+    x = "Species (Taxon)",
+    y = "4-mer Frequency",
+    fill = "Taxon"
+  )
+
+p_kmer_explore_4
+
+ggsave(
+  "../output/p_kmer_explore_4.png",
+  plot = p_kmer_explore_4,
+  width = 12,
+  height = 8
+)
+
+
